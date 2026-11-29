@@ -1,14 +1,15 @@
 {
-  "version": "1.1.0",
-  "released": "2026-11-25",
+  "version": "1.2.0",
+  "released": "2026-11-30",
   "name": "백수톡 스튜디오",
   "zip": "https://github.com/anchirong9-arch/studio-launcher/archive/refs/heads/main.zip",
   "zip_fallback": "https://github.com/anchirong9-arch/studio-launcher/releases/latest/download/studio-launcher.zip",
   "version_url": "https://anchirong9-arch.github.io/studio-launcher/version.json",
   "notes": [
-    "② 웹 도구: '짤 썸네일 스튜디오' 빼고 '사진 편집기'(photo-editor) 추가 — 웹 도구 8종 그대로",
-    "사진 편집기: 보정·자르기·문구·모자이크·내보내기 (https://anchirong9-arch.github.io/photo-editor/)",
-    "허브에 링크 사진 API 추가 — POST /api/extract-media (인스타·쓰레드 게시물 → 원본 사진 data URL)",
-    "캐러셀은 원본 크기로 전체 장수, GET /api/health, CORS·프라이빗 네트워크 프리플라이트(204) 허용"
+    "② 웹 도구에 '빠른 메모'(quick-memo) 추가 — 웹 도구 9종",
+    "새 '운영 · 발행 바로가기' 줄 — 유튜브 스튜디오 · 틱톡 · 쿠팡 파트너스 · 리틀리 · shop-links",
+    "PC 서버 카드마다 '재시작'·'로그' — 서버 하나만 다시 켜고 logs/<도구>.log 를 화면에서 바로 확인",
+    "링크 사진 API 가 X(트위터) 게시물도 지원 — 인스타·쓰레드에 이어 X 짤을 원본 크기로 사진 편집기에",
+    "작업 순서 힌트(① 헌터 → ② 제목 → ③ 편집/카드 → ④ 발행)와 카드 간격·상태 표시 정리"
   ]
 }

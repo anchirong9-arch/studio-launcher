@@ -132,6 +132,22 @@ code{
 
 .fine{margin:12px 0 0;font-size:11.5px;color:var(--dim)}
 
+/* ── 작업 순서 힌트 ── */
+.flow{
+  display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:16px;
+}
+.flow-t{font-size:11px;color:var(--dim);margin-right:2px}
+.fl{
+  display:inline-flex;align-items:center;gap:5px;
+  padding:4px 9px;border-radius:999px;
+  background:#ffffff07;border:1px solid var(--line);
+  font-size:11.5px;font-weight:600;color:#c2cad7;white-space:nowrap;
+}
+.fl b{color:var(--accent);font-weight:800;font-size:11px}
+.fl.fl-last{background:#ff4d6d12;border-color:#4a2430;color:#ffc3cd}
+.fl.fl-last b{color:#ff8095}
+.fl-arw{color:#3b4351;font-size:10px;line-height:1}
+
 /* ── 버전 · 업데이트 ── */
 .verbar{
   display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;
@@ -212,6 +228,36 @@ code{
 .card.srv.on .cdetail{color:#7fbba2}
 
 .ca{display:flex;gap:7px;flex-wrap:wrap;margin-top:auto;padding-top:2px}
+.ca .mini{gap:5px;padding:7px 10px;font-size:12px;border-radius:9px;color:var(--muted)}
+.ca .mini svg{width:12px;height:12px;flex:none;fill:currentColor}
+.ca .mini:hover{color:var(--txt);background:#ffffff0a;border-color:var(--line2)}
+.ca .mini[disabled]{opacity:.45;cursor:progress;transform:none}
+.ca .mini.busy{color:var(--warn);border-color:#4a3a16}
+
+/* ── 운영 · 발행 바로가기 ── */
+.pubbar{
+  display:flex;align-items:center;gap:14px;flex-wrap:wrap;
+  padding:12px 14px;border-radius:16px;
+  background:linear-gradient(180deg,#151a21 0%,#12161c 100%);
+  border:1px solid var(--line);
+}
+.pub-lead{display:flex;flex-direction:column;gap:1px;min-width:132px;padding-right:4px}
+.pub-lead b{font-size:12.5px;letter-spacing:-.2px}
+.pub-lead span{font-size:11px;color:var(--dim)}
+.pub-list{display:flex;gap:7px;flex-wrap:wrap;flex:1 1 auto;justify-content:flex-end}
+.pub{
+  display:inline-flex;align-items:center;gap:7px;
+  padding:7px 11px;border-radius:10px;
+  background:#ffffff07;border:1px solid var(--line2);
+  text-decoration:none;font-size:12px;font-weight:700;color:#d5dbe6;
+  white-space:nowrap;transition:.15s;
+}
+.pub svg{
+  width:15px;height:15px;flex:none;color:var(--pc,#98a1b1);
+  fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;
+}
+.pub:hover{background:#232935;border-color:#3b4454;transform:translateY(-1px);color:#fff}
+.pub:active{transform:translateY(0) scale(.98)}
 
 /* 상태 알약 */
 .pill{
@@ -350,9 +396,51 @@ code{
   font-size:11.5px;color:var(--dim);
 }
 .foot p{margin:0}
-.foot-links{display:flex;gap:14px}
+.foot-links{display:flex;gap:14px;align-items:center}
 .foot-links a{text-decoration:none;color:var(--muted)}
 .foot-links a:hover{color:var(--txt)}
+.linkbtn{
+  background:none;border:0;padding:0;margin:0;cursor:pointer;
+  font-size:11.5px;color:var(--muted);font-family:inherit;
+}
+.linkbtn:hover{color:var(--txt);text-decoration:underline}
+
+/* ── 로그 창 ── */
+.modal{
+  position:fixed;inset:0;z-index:80;
+  display:flex;align-items:center;justify-content:center;
+  padding:max(16px,env(safe-area-inset-top)) 16px max(16px,env(safe-area-inset-bottom));
+  background:rgba(6,8,11,.66);
+  backdrop-filter:blur(6px);
+}
+.modal-card{
+  display:flex;flex-direction:column;width:100%;max-width:840px;height:min(78vh,720px);
+  background:var(--bg2);border:1px solid var(--line2);border-radius:16px;
+  box-shadow:0 24px 60px #000a;overflow:hidden;
+}
+.modal-head{
+  display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;
+  padding:12px 14px;border-bottom:1px solid var(--line);background:#14181f;
+}
+.modal-title{display:flex;flex-direction:column;gap:1px;min-width:0}
+.modal-title b{font-size:13.5px}
+.modal-title span{font-size:11px;color:var(--dim);font-family:"Cascadia Mono","D2Coding",ui-monospace,Menlo,monospace}
+.modal-acts{display:flex;align-items:center;gap:6px}
+.modal-acts .icon-btn svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}
+.log-body{
+  flex:1;margin:0;padding:12px 14px;overflow:auto;
+  font-family:"Cascadia Mono","D2Coding",ui-monospace,SFMono-Regular,Menlo,monospace;
+  font-size:11.5px;line-height:1.6;color:#c8d0dc;white-space:pre;
+  background:#0b0d11;outline:none;
+}
+.log-body:focus-visible{box-shadow:inset 0 0 0 2px #ff4d6d40}
+.modal-foot{
+  display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;
+  padding:9px 14px;border-top:1px solid var(--line);
+  font-size:11px;color:var(--dim);background:#14181f;
+}
+.modal-tip{color:#5d6675}
+body.modal-open{overflow:hidden}
 
 /* ── toast ── */
 .toast{
@@ -368,12 +456,20 @@ code{
   .hero h1{letter-spacing:-.8px}
   .lede{font-size:13.5px}
   .hero-actions .btn{flex:1 1 auto;justify-content:center}
+  .flow{margin-top:14px;gap:4px}
+  .flow-t{width:100%;margin-bottom:2px}
+  .fl{padding:3px 8px;font-size:11px}
+  .pubbar{gap:10px;padding:11px 12px}
+  .pub-lead{min-width:0}
+  .pub-list{justify-content:flex-start;gap:6px}
+  .pub{flex:1 1 auto;justify-content:center;padding:8px 10px;font-size:11.5px}
   .grid{grid-template-columns:1fr}
   .key-form{grid-template-columns:1fr}
   .card{padding:13px 14px}
   .topbar{gap:8px}
   .brand small{font-size:10px}
   .ca .btn{flex:1}
+  .ca .mini{flex:0 0 auto}
   .dock{gap:4px;padding:14px 8px 10px;border-radius:16px}
   .app{min-width:66px}
   .app-ico{width:52px;height:52px;border-radius:15px}
@@ -381,6 +477,9 @@ code{
   .app-name{font-size:11px}
   .verbar{flex-direction:column;align-items:stretch;padding:12px 13px}
   .ver-actions .btn{flex:1}
+  .modal{padding:0;align-items:flex-end}
+  .modal-card{height:86vh;border-radius:16px 16px 0 0;max-width:none}
+  .modal-acts .btn{padding:7px 10px}
 }
 
 @media (prefers-reduced-motion:reduce){

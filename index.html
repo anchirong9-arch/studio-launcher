@@ -5,13 +5,13 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0d0f13">
 <title>백수톡 스튜디오 — TTS · 쇼츠 · 쿠파스 · 컷편집</title>
-<meta name="app-version" content="1.1.0">
-<meta name="description" content="TTS 스튜디오·쇼츠 메이커·쿠파스 헌터·영상 컷 편집기를 실행하기.bat 한 번으로 같이 켜고, 웹 도구 8종(사진 편집기·1:1 블러 카드 포함)은 바로 여는 통합 런처">
+<meta name="app-version" content="1.2.0">
+<meta name="description" content="TTS 스튜디오·쇼츠 메이커·쿠파스 헌터·영상 컷 편집기를 실행하기.bat 한 번으로 같이 켜고, 웹 도구 9종(빠른 메모·사진 편집기 포함)은 바로 여는 통합 런처. 서버 카드에서 바로 재시작·로그 확인까지">
 <meta property="og:title" content="백수톡 스튜디오 — 한 번 켜면, 다 켜진다">
-<meta property="og:description" content="PC 서버 4종 상태 확인 + 원클릭 이동 · 웹 도구 8종 · 크리에이터 툴킷 7종 · 인스타·쓰레드 링크 사진 불러오기 · 런처 ZIP 다운로드">
+<meta property="og:description" content="PC 서버 4종 상태 확인 + 원클릭 이동 · 웹 도구 9종 · 크리에이터 툴킷 7종 · 운영·발행 바로가기 · 인스타·쓰레드·X 링크 사진 불러오기 · 런처 ZIP 다운로드">
 <meta property="og:type" content="website">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230d0f13'/%3E%3Cpath d='M9 21.5 16 8l7 13.5' stroke='%23ff4d6d' stroke-width='2.6' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3Ccircle cx='16' cy='24' r='2.4' fill='%236c8cff'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="style.css?v=6">
+<link rel="stylesheet" href="style.css?v=7">
 </head>
 <body>
 
@@ -39,7 +39,7 @@
     <h1>네 개 서버, <em>한 번에</em></h1>
     <p class="lede">
       <b>TTS 스튜디오</b> · <b>쇼츠 메이커</b> · <b>쿠파스 헌터</b> · <b>영상 컷 편집기</b>를 <code>실행하기.bat</code> 하나로 같이 켜고,
-      웹 도구 <b>8종</b>과 <b>크리에이터 툴킷 7종</b>은 여기서 바로 열어요.
+      웹 도구 <b>9종</b>과 <b>크리에이터 툴킷 7종</b>은 여기서 바로 열어요.
     </p>
     <div class="hero-actions">
       <a class="btn primary" id="zipBtn" href="https://github.com/anchirong9-arch/studio-launcher/releases/latest/download/studio-launcher.zip">
@@ -49,6 +49,17 @@
       <a class="btn ghost" href="https://github.com/anchirong9-arch/studio-launcher" target="_blank" rel="noopener">GitHub</a>
     </div>
     <p class="fine">ZIP 안에 네 도구가 다 들어 있어요 · Python 3.9 이상 · 첫 실행만 1~3분(패키지 설치)</p>
+
+    <div class="flow" aria-label="작업 순서">
+      <span class="flow-t">순서대로 하면 빨라요</span>
+      <span class="fl"><b>①</b> 헌터</span>
+      <span class="fl-arw" aria-hidden="true">→</span>
+      <span class="fl"><b>②</b> 제목</span>
+      <span class="fl-arw" aria-hidden="true">→</span>
+      <span class="fl"><b>③</b> 편집·카드</span>
+      <span class="fl-arw" aria-hidden="true">→</span>
+      <span class="fl fl-last"><b>④</b> 발행</span>
+    </div>
   </section>
 
   <!-- ── 버전 · 업데이트 ── -->
@@ -94,7 +105,14 @@
         <p class="cdetail" data-detail>포트 8765 · 127.0.0.1</p>
         <div class="ca">
           <a class="btn sm primary" data-open href="http://127.0.0.1:8765/" target="_blank" rel="noopener">열기</a>
-          <button class="btn sm ghost" data-start type="button" hidden>다시 켜기</button>
+          <button class="btn sm ghost mini" data-restart type="button" hidden>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17.65 6.35A7.96 7.96 0 0 0 12 4a8 8 0 1 0 7.73 10h-2.08A6 6 0 1 1 12 6c1.66 0 3.14.69 4.22 1.78L13 11h7V4l-2.35 2.35Z"/></svg>
+            <span data-label>재시작</span>
+          </button>
+          <button class="btn sm ghost mini" data-log type="button" hidden>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16v2H4zM4 11h16v2H4zM4 16h9v2H4z"/></svg>
+            <span>로그</span>
+          </button>
         </div>
       </article>
 
@@ -111,7 +129,14 @@
         <p class="cdetail" data-detail>포트 8766 · 127.0.0.1</p>
         <div class="ca">
           <a class="btn sm primary" data-open href="http://127.0.0.1:8766/" target="_blank" rel="noopener">열기</a>
-          <button class="btn sm ghost" data-start type="button" hidden>다시 켜기</button>
+          <button class="btn sm ghost mini" data-restart type="button" hidden>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17.65 6.35A7.96 7.96 0 0 0 12 4a8 8 0 1 0 7.73 10h-2.08A6 6 0 1 1 12 6c1.66 0 3.14.69 4.22 1.78L13 11h7V4l-2.35 2.35Z"/></svg>
+            <span data-label>재시작</span>
+          </button>
+          <button class="btn sm ghost mini" data-log type="button" hidden>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16v2H4zM4 11h16v2H4zM4 16h9v2H4z"/></svg>
+            <span>로그</span>
+          </button>
         </div>
       </article>
 
@@ -128,7 +153,14 @@
         <p class="cdetail" data-detail>포트 8767 · 127.0.0.1</p>
         <div class="ca">
           <a class="btn sm primary" data-open href="http://127.0.0.1:8767/" target="_blank" rel="noopener">열기</a>
-          <button class="btn sm ghost" data-start type="button" hidden>다시 켜기</button>
+          <button class="btn sm ghost mini" data-restart type="button" hidden>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17.65 6.35A7.96 7.96 0 0 0 12 4a8 8 0 1 0 7.73 10h-2.08A6 6 0 1 1 12 6c1.66 0 3.14.69 4.22 1.78L13 11h7V4l-2.35 2.35Z"/></svg>
+            <span data-label>재시작</span>
+          </button>
+          <button class="btn sm ghost mini" data-log type="button" hidden>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16v2H4zM4 11h16v2H4zM4 16h9v2H4z"/></svg>
+            <span>로그</span>
+          </button>
         </div>
       </article>
 
@@ -146,7 +178,14 @@
         <div class="ca">
           <a class="btn sm primary" data-open href="http://127.0.0.1:8768/" target="_blank" rel="noopener">열기</a>
           <a class="btn sm ghost" href="https://anchirong9-arch.github.io/video-cutter/" target="_blank" rel="noopener">웹 버전</a>
-          <button class="btn sm ghost" data-start type="button" hidden>다시 켜기</button>
+          <button class="btn sm ghost mini" data-restart type="button" hidden>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17.65 6.35A7.96 7.96 0 0 0 12 4a8 8 0 1 0 7.73 10h-2.08A6 6 0 1 1 12 6c1.66 0 3.14.69 4.22 1.78L13 11h7V4l-2.35 2.35Z"/></svg>
+            <span data-label>재시작</span>
+          </button>
+          <button class="btn sm ghost mini" data-log type="button" hidden>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16v2H4zM4 11h16v2H4zM4 16h9v2H4z"/></svg>
+            <span>로그</span>
+          </button>
         </div>
       </article>
 
@@ -196,8 +235,8 @@
   <!-- ── ② 웹 도구 ── -->
   <section class="block">
     <div class="block-head">
-      <h2>② 웹에서 바로 쓰는 도구 <span class="cnt">8</span></h2>
-      <p class="block-sub">설치도 실행도 없이 눌러서 바로. 휴대폰에서도 열려요. <b>사진 편집기</b>는 PC 런처가 켜져 있으면 인스타·쓰레드 링크의 원본 사진까지 바로 불러옵니다.</p>
+      <h2>② 웹에서 바로 쓰는 도구 <span class="cnt">9</span></h2>
+      <p class="block-sub">설치도 실행도 없이 눌러서 바로. 휴대폰에서도 열려요. <b>사진 편집기</b>는 PC 런처가 켜져 있으면 인스타·쓰레드·X 링크의 원본 사진까지 바로 불러옵니다.</p>
     </div>
 
     <div class="grid">
@@ -211,8 +250,7 @@
           </div>
           <span class="go" aria-hidden="true">↗</span>
         </div>
-        <p class="cd">사진 여러 장을 슬롯에 담아 보정·자르기·문구·모자이크까지. <b>PC 런처가 켜져 있으면 인스타·쓰레드 링크에서 원본 사진을 바로 불러와요.</b></p>
-        <span class="tag new">NEW</span>
+        <p class="cd">사진 여러 장을 슬롯에 담아 보정·자르기·문구·모자이크까지. <b>PC 런처가 켜져 있으면 인스타·쓰레드·X 링크에서 원본 사진을 바로 불러와요.</b></p>
       </a>
 
       <a class="card web" href="https://anchirong9-arch.github.io/hook-title-gen/" target="_blank" rel="noopener">
@@ -299,6 +337,51 @@
         <p class="cd">CC0 브금 20곡 + 합성 효과음 89종을 검색·미리듣기 하고 <b>MP3 / WAV / ZIP</b>으로. 영상에서 소리만 뽑아 구간 자르기까지.</p>
       </a>
 
+      <a class="card web" href="https://anchirong9-arch.github.io/quick-memo/" target="_blank" rel="noopener">
+        <div class="ch">
+          <span class="num">13</span>
+          <div class="ct">
+            <b>빠른 메모</b>
+            <span class="meta">채팅처럼 · 검색 · 할일</span>
+          </div>
+          <span class="go" aria-hidden="true">↗</span>
+        </div>
+        <p class="cd">카톡 나에게 쓰기 대신 쓰는 <b>채팅형 초고속 메모</b>. 실시간 검색·태그·사진·할일·백업까지, <b>폰 안에만</b> 저장해요.</p>
+        <span class="tag new">NEW</span>
+      </a>
+
+    </div>
+  </section>
+
+  <!-- ── 운영 · 발행 바로가기 ── -->
+  <section class="block" id="publish">
+    <div class="pubbar">
+      <div class="pub-lead">
+        <b>운영 · 발행 바로가기</b>
+        <span>만든 건 바로 올려요</span>
+      </div>
+      <div class="pub-list">
+        <a class="pub" href="https://studio.youtube.com/" target="_blank" rel="noopener" style="--pc:#ff5c7a" title="유튜브 스튜디오 — 업로드 · 통계">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="5.5" width="19" height="13" rx="4"/><path d="M10.3 9.4l4.7 2.6-4.7 2.6z"/></svg>
+          <span>유튜브 스튜디오</span>
+        </a>
+        <a class="pub" href="https://www.tiktok.com/tiktokstudio/upload" target="_blank" rel="noopener" style="--pc:#4bd3d9" title="틱톡 — 업로드">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4v9.3a3.4 3.4 0 1 1-3-3.37"/><path d="M14 4c.5 2.1 2 3.5 4.2 3.8"/></svg>
+          <span>틱톡</span>
+        </a>
+        <a class="pub" href="https://partners.coupang.com/" target="_blank" rel="noopener" style="--pc:#ff8a3d" title="쿠팡 파트너스 — 수익·링크">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.6 9.4h14.8l-1.2 8.9a2 2 0 0 1-2 1.7H7.8a2 2 0 0 1-2-1.7z"/><path d="M9 9.4V8a3 3 0 0 1 6 0v1.4"/></svg>
+          <span>쿠팡 파트너스</span>
+        </a>
+        <a class="pub" href="https://litt.ly/" target="_blank" rel="noopener" style="--pc:#b18cff" title="리틀리 — 프로필 페이지">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 13.5a3.5 3.5 0 0 0 5 0l3-3a3.5 3.5 0 0 0-5-5l-1.6 1.6"/><path d="M14 10.5a3.5 3.5 0 0 0-5 0l-3 3a3.5 3.5 0 0 0 5 5l1.6-1.6"/></svg>
+          <span>리틀리</span>
+        </a>
+        <a class="pub" href="https://anchirong9-arch.github.io/shop-links/" target="_blank" rel="noopener" style="--pc:#41d18b" title="shop-links — 내 상품 모음">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.6" y="4" width="7" height="7" rx="2"/><rect x="13.4" y="4" width="7" height="7" rx="2"/><rect x="3.6" y="13" width="7" height="7" rx="2"/><rect x="13.4" y="13" width="7" height="7" rx="2"/></svg>
+          <span>shop-links</span>
+        </a>
+      </div>
     </div>
   </section>
 
@@ -414,22 +497,51 @@
         <summary>키를 지우고 싶어요</summary>
         <p><code>tools\coupas-hunter</code> 폴더의 <code>coupas-api-key.env</code> 파일을 지우면 돼요. 쿠파스 헌터 화면의 키 설정에서도 삭제할 수 있어요.</p>
       </details>
+      <details>
+        <summary>카드의 '재시작' · '로그'는 뭐예요?</summary>
+        <p>서버 <b>하나만</b> 꺼다 다시 켜고, 그 서버 로그(<code>logs\&lt;도구&gt;.log</code>) 마지막 150줄을 화면에서 바로 볼 수 있어요. 런처가 켜져 있을 때만 버튼이 나타나고, 휴대폰처럼 PC 서버에 닿지 않는 화면에서는 깔끔하게 숨겨져요.</p>
+      </details>
     </div>
   </section>
 
   <footer class="foot">
-    <p>anchirong9-arch · studio-launcher <span id="footVer">v1.0.2</span></p>
+    <p>anchirong9-arch · studio-launcher <span id="footVer">v1.2.0</span></p>
     <p class="foot-links">
       <a href="https://github.com/anchirong9-arch/studio-launcher" target="_blank" rel="noopener">저장소</a>
       <a href="https://github.com/anchirong9-arch/studio-launcher/releases/latest/download/studio-launcher.zip">ZIP</a>
+      <button class="linkbtn" id="logLauncher" type="button" hidden>런처 로그</button>
       <a href="http://127.0.0.1:8770/" id="hubLink" hidden>로컬 허브</a>
     </p>
   </footer>
 
 </main>
 
+<!-- ── 로그 보기 ── -->
+<div class="modal" id="logModal" hidden>
+  <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="logTitle">
+    <div class="modal-head">
+      <div class="modal-title">
+        <b id="logTitle">로그</b>
+        <span id="logMeta">—</span>
+      </div>
+      <div class="modal-acts">
+        <button class="btn sm ghost" id="logRefresh" type="button">새로고침</button>
+        <button class="btn sm ghost" id="logCopy" type="button">복사</button>
+        <button class="icon-btn" id="logClose" type="button" aria-label="로그 창 닫기">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg>
+        </button>
+      </div>
+    </div>
+    <pre class="log-body" id="logBody" tabindex="0">—</pre>
+    <div class="modal-foot">
+      <span id="logFoot">—</span>
+      <span class="modal-tip">3초마다 새로 받아요 · Esc 로 닫기</span>
+    </div>
+  </div>
+</div>
+
 <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 
-<script src="app.js?v=6"></script>
+<script src="app.js?v=7"></script>
 </body>
 </html>

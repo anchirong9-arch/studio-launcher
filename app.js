@@ -25,6 +25,12 @@
   let busy = false;
   let lastCheck = 0;
 
+  const LOG_LINES = 150;       // 로그 창에 보여 줄 마지막 줄 수
+  const LOG_REFRESH_MS = 3000;
+  let logTool = '';
+  let logTimer = 0;
+  let logFirst = true;
+
   /* ───────── 유틸 ───────── */
   function withTimeout(promise, ms) {
     return new Promise((resolve, reject) => {
@@ -116,7 +122,8 @@
 
     const detail = $('[data-detail]', card);
     const openBtn = $('[data-open]', card);
-    const startBtn = $('[data-start]', card);
+    const restartBtn = $('[data-restart]', card);
+    const logBtn = $('[data-log]', card);
 
     if (result.online) {
       setPill(card, 'on', '켜짐');
@@ -134,13 +141,9 @@
       openBtn.setAttribute('aria-disabled', 'true');
     }
 
-    // '다시 켜기' — 로컬 허브가 켜져 있을 때만 의미가 있음
-    if (hub) {
-      startBtn.hidden = !!result.online || !!(hubTool && hubTool.managed);
-      startBtn.disabled = false;
-    } else {
-      startBtn.hidden = true;
-    }
+    // 재시작 · 로그 — 로컬 허브(8770)에 붙었을 때만 보입니다. (Pages·휴대폰에서는 숨김)
+    if (restartBtn) restartBtn.hidden = !hub;
+    if (logBtn) logBtn.hidden = !hub;
   }
 
   function renderSummary(results, hubTools) {
@@ -213,9 +216,104 @@
     renderKeyPanel(results);
 
     $('#hubLink').hidden = IS_LOCAL_HUB;
+    const logLauncher = $('#logLauncher');
+    if (logLauncher) logLauncher.hidden = !hub;
     lastCheck = Date.now();
     busy = false;
     if (manual) setTimeout(() => $('#refresh').classList.remove('spin'), 400);
+  }
+
+  /* ───────── 로그 창 ───────── */
+  function fmtBytes(n) {
+    if (!n) return '0 B';
+    if (n < 1024) return n + ' B';
+    if (n < 1024 * 1024) return (n / 1024).toFixed(n < 10240 ? 1 : 0) + ' KB';
+    return (n / 1024 / 1024).toFixed(1) + ' MB';
+  }
+
+  function openLog(tool, title) {
+    if (!hub) { toast('로그는 런처가 켜져 있을 때 볼 수 있어요.'); return; }
+    logTool = tool;
+    logFirst = true;
+    $('#logTitle').textContent = (title || '서버') + ' 로그';
+    $('#logMeta').textContent = '불러오는 중…';
+    $('#logBody').textContent = '…';
+    $('#logFoot').textContent = '—';
+    $('#logModal').hidden = false;
+    document.body.classList.add('modal-open');
+    loadLog();
+    clearInterval(logTimer);
+    logTimer = setInterval(() => { if (!document.hidden) loadLog(); }, LOG_REFRESH_MS);
+    $('#logClose').focus();
+  }
+
+  function closeLog() {
+    if ($('#logModal').hidden) return;
+    $('#logModal').hidden = true;
+    document.body.classList.remove('modal-open');
+    clearInterval(logTimer);
+    logTimer = 0;
+    logTool = '';
+  }
+
+  async function loadLog() {
+    if (!logTool) return;
+    const body = $('#logBody');
+    let data = null;
+    try {
+      data = await getJSON(`${HUB_BASE}/api/logs/${encodeURIComponent(logTool)}?lines=${LOG_LINES}&t=${Date.now()}`, 5000);
+    } catch (err) { data = null; }
+
+    if (!data || !data.ok) {
+      $('#logMeta').textContent = (data && data.error) || '로그를 읽지 못했어요';
+      if (logFirst) body.textContent = '로그를 읽지 못했어요. 런처가 켜져 있는지 확인해 주세요.';
+      return;
+    }
+
+    $('#logMeta').textContent = (data.file || '') + (data.truncated ? ' · 앞부분은 생략' : '');
+    const text = data.missing
+      ? `아직 ${data.file || '로그'} 파일이 없어요. 이 서버를 켜면 여기에 쌓입니다.`
+      : (data.text || '(로그가 비어 있어요)');
+    if (body.textContent !== text) body.textContent = text;
+
+    // 위로 올려 읽는 중이면 위치를 지키고, 바닥 부근이면 새 로그를 따라갑니다
+    if (logFirst || body.scrollTop + body.clientHeight >= body.scrollHeight - 40) {
+      body.scrollTop = body.scrollHeight;
+    }
+    $('#logFoot').textContent = `${data.name || logTool} · 마지막 ${data.shown || 0}줄 · ${fmtBytes(data.size)}`;
+    logFirst = false;
+  }
+
+  async function restartServer(card, btn) {
+    if (!hub) { toast('재시작은 집 PC 런처에서만 할 수 있어요.'); return; }
+    const tool = card.dataset.tool;
+    const label = $('[data-label]', btn) || btn;
+    const name = (($('.ct b', card) || {}).textContent || '서버').trim();
+    btn.disabled = true;
+    btn.classList.add('busy');
+    label.textContent = '다시 켜는 중…';
+    try {
+      const res = await withTimeout(fetch(`${HUB_BASE}/api/server/${encodeURIComponent(tool)}/restart`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: '{}',
+      }), 45000);
+      const data = await res.json().catch(() => ({}));
+      if (data.ok) {
+        toast(`${name} 다시 켰어요.`);
+      } else {
+        toast((data.result && data.result.error) || data.error || '다시 켜지 못했어요.', 5200);
+      }
+    } catch (err) {
+      toast(err.message === 'timeout'
+        ? '다시 켜는 데 시간이 걸리고 있어요. 잠시 뒤 상태를 확인해 주세요.'
+        : '다시 켜지 못했어요: ' + err.message, 5200);
+    } finally {
+      btn.disabled = false;
+      btn.classList.remove('busy');
+      label.textContent = '재시작';
+      setTimeout(() => refresh(true), 800);
+    }
   }
 
   /* ───────── 버전 · 업데이트 ───────── */
@@ -340,26 +438,31 @@
       }
     });
 
-    $('[data-start]', card).addEventListener('click', async ev => {
-      const btn = ev.currentTarget;
-      const tool = card.dataset.tool;
-      btn.disabled = true;
-      btn.textContent = '켜는 중…';
-      try {
-        const res = await fetch(`${HUB_BASE}/api/start`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ tool }),
-        });
-        const data = await res.json();
-        toast(data.ok ? '다시 켰어요. 잠시 뒤 새로고침될 거예요.' : (data.result && data.result.error) || data.error || '켜지 못했어요.');
-      } catch (err) {
-        toast('로컬 허브가 꺼져 있어요. 실행하기.bat 을 다시 실행해 주세요.');
-      } finally {
-        btn.textContent = '다시 켜기';
-        setTimeout(() => refresh(true), 1400);
-      }
+    const restartBtn = $('[data-restart]', card);
+    if (restartBtn) restartBtn.addEventListener('click', () => restartServer(card, restartBtn));
+
+    const logBtn = $('[data-log]', card);
+    if (logBtn) logBtn.addEventListener('click', () => {
+      const name = (($('.ct b', card) || {}).textContent || '서버').trim();
+      openLog(card.dataset.tool, name);
     });
+  });
+
+  $('#logClose').addEventListener('click', closeLog);
+  $('#logModal').addEventListener('click', ev => { if (ev.target.id === 'logModal') closeLog(); });
+  $('#logRefresh').addEventListener('click', () => { logFirst = false; loadLog(); });
+  $('#logCopy').addEventListener('click', async () => {
+    const text = $('#logBody').textContent || '';
+    try {
+      await navigator.clipboard.writeText(text);
+      toast('로그를 복사했어요.');
+    } catch (err) {
+      toast('복사하지 못했어요. 로그를 선택해 복사해 주세요.');
+    }
+  });
+  $('#logLauncher').addEventListener('click', () => openLog('launcher', '런처'));
+  document.addEventListener('keydown', ev => {
+    if (ev.key === 'Escape' && !$('#logModal').hidden) closeLog();
   });
 
   $('#stopAll').addEventListener('click', async () => {

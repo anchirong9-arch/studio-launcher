@@ -9,7 +9,7 @@
     shorts-maker    http://127.0.0.1:8766   짤 + 음성 + 자막 -> 9:16 mp4
     coupas-hunter   http://127.0.0.1:8767   쿠팡 가성비 상품 + 4채널 링크
     video-cutter    http://127.0.0.1:8768   영상 최대 5개 구간 자르기 + 합치기
-    허브(이 파일)    http://127.0.0.1:8770   네 서버 상태 확인 + 바로가기 + 링크 사진 불러오기
+    허브(이 파일)    http://127.0.0.1:8770   네 서버 상태 확인 + 바로가기 + 서버별 재시작·로그 + 링크 사진 불러오기
 
 동작 방식
   * 이미 켜져 있는 서버는 그대로 씁니다. (같은 서버를 두 번 켜지 않음)
@@ -36,6 +36,7 @@ from __future__ import annotations
 import argparse
 import base64
 import json
+import math
 import os
 import re
 import shutil
@@ -93,7 +94,7 @@ def _load_version() -> str:
             return str(data["version"])
     except Exception:  # noqa: BLE001
         pass
-    return "1.1.0"
+    return "1.2.0"
 
 
 SERVER_VERSION = _load_version()
@@ -553,6 +554,9 @@ def auto_update_at_start() -> None:
 #   GET  /api/health          -> 200 {"ok": true}
 #   POST /api/extract-media   {"url": "<게시물 링크>"}
 #        -> {"images": [{"dataUrl": "data:image/jpeg;base64,...", "name": "인스타 1"}]}
+#
+# 인스타그램 · 쓰레드 · X(트위터) 게시물 링크를 받습니다. X 는 로그인 없이 페이지에서 사진 주소를
+# 주지 않아서, 공개 미러 API(fxtwitter → vxtwitter) 를 먼저 쓰고 안 되면 X 임베드 JSON 을 씁니다.
 
 MEDIA_PAGE_TIMEOUT = 7.0        # 게시물 페이지 한 장
 MEDIA_IMAGE_TIMEOUT = 10.0      # 사진 한 장
@@ -565,6 +569,12 @@ MEDIA_FETCH_ALL_TIMEOUT = 25.0    # 위 상한이 있어도 이 시간을 넘기
 
 # 인스타그램·쓰레드는 그냥 열면 앱 껍데기만 주고, 크롤러로 열면 내용이 든 HTML 을 줍니다.
 MEDIA_UA = "Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)"
+# X(트위터) 게시물 사진 — 공개 미러 API → vx → X 임베드(syndication) JSON 순서로 시도합니다.
+X_API_TIMEOUT = 8.0
+X_FX_API = "https://api.fxtwitter.com/status/%s"
+X_VX_API = "https://api.vxtwitter.com/status/%s"
+X_SYNDICATION = "https://cdn.syndication.twimg.com/tweet-result?id=%s&lang=%s&token=%s"
+
 MEDIA_UA_FALLBACKS = (
     "facebookexternalhit/1.1 (+http://www.facebook.com/externalhit_uatext.php)",
     "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
@@ -578,7 +588,7 @@ _IMG_SRC_RE = re.compile(r'<img[^>]+src="(https://[^"]+?\.(?:jpg|jpeg|png|webp))
 
 
 def _sns_parse_url(url: str) -> dict:
-    """인스타그램·쓰레드 게시물 링크 → 플랫폼 · 게시물 코드 · 정규 주소."""
+    """인스타그램·쓰레드·X 게시물 링크 → 플랫폼 · 게시물 코드 · 정규 주소."""
     raw = str(url or "").strip()
     if not raw:
         return {"ok": False, "error": "게시물 링크를 넣어 주세요."}
@@ -617,7 +627,22 @@ def _sns_parse_url(url: str) -> dict:
             return {"ok": True, "platform": "threads", "code": "", "share": raw, "url": raw}
         return {"ok": False, "error": "쓰레드 게시물 링크가 아니에요. (/@아이디/post/…)"}
 
-    return {"ok": False, "error": "인스타그램·쓰레드 게시물 링크만 지원합니다."}
+    if host in ("x.com", "www.x.com", "mobile.x.com", "twitter.com", "www.twitter.com",
+                "mobile.twitter.com", "m.twitter.com"):
+        m = re.search(r"/status(?:es)?/(\d{5,})", path)
+        if not m:
+            return {"ok": False, "error": "X 게시물 링크가 아니에요. (/아이디/status/숫자)"}
+        code = m.group(1)
+        return {"ok": True, "platform": "x", "code": code,
+                "url": "https://x.com/i/status/%s" % code}
+
+    if host in ("t.co", "www.t.co"):
+        # 짧은 공유 링크는 열어 보면 게시물 주소로 넘어갑니다.
+        if re.search(r"/[A-Za-z0-9_-]{3,}", path):
+            return {"ok": True, "platform": "x", "code": "", "share": raw, "url": raw}
+        return {"ok": False, "error": "짧은 링크를 읽지 못했어요."}
+
+    return {"ok": False, "error": "인스타그램·쓰레드·X 게시물 링크만 지원합니다."}
 
 
 def _media_get(url: str, timeout: float, ua: str = MEDIA_UA, referer: str = ""):
@@ -868,6 +893,10 @@ def extract_media(raw_url) -> dict:
 
     platform = target["platform"]
     code = target.get("code") or ""
+
+    if platform == "x":
+        return _extract_x_media(code, target.get("share") or "")
+
     try:
         final_url, html = _media_html(target["url"])
     except Exception as exc:  # noqa: BLE001
@@ -926,6 +955,208 @@ def extract_media(raw_url) -> dict:
     elif skipped_video:
         result["note"] = "영상 %d개는 빼고 사진만 옮겼어요." % skipped_video
     log("링크 사진 불러오기: %s %s → %d장" % (platform, code, len(images)))
+    return result
+
+
+# ───────────────── X(트위터) 게시물 사진 불러오기 ─────────────────
+#
+# X 는 게시물 페이지를 그냥 열면 사진 주소를 주지 않습니다(로그인·자바스크립트). 그래서
+# 공개 미러 API(fxtwitter → vxtwitter)를 먼저 쓰고, 둘 다 안 되면 X 공개 임베드 JSON
+# (cdn.syndication.twimg.com)을 씁니다. 셋 다 실패하면 이유를 그대로 알려 줍니다.
+
+def _json_get(url: str, timeout: float, ua: str = MEDIA_UA) -> dict | None:
+    """JSON 하나를 짧게 받아 옵니다. 실패하면 None."""
+    try:
+        req = urllib.request.Request(url, headers={
+            "User-Agent": ua,
+            "Accept": "application/json, text/plain, */*",
+            "Cache-Control": "no-cache",
+        })
+        with urllib.request.urlopen(req, timeout=timeout) as res:
+            data = json.loads(res.read().decode("utf-8", "replace"))
+        return data if isinstance(data, dict) else None
+    except Exception:  # noqa: BLE001
+        return None
+
+
+def _x_syndication_token(tweet_id: str) -> str:
+    """X 임베드 JSON 이 요구하는 token — (id/1e15*π) 를 36진수로 바꾸고 0 과 . 을 지웁니다."""
+    try:
+        num = int(tweet_id) / 1e15 * math.pi
+    except Exception:  # noqa: BLE001
+        return "0"
+    digits = "0123456789abcdefghijklmnopqrstuvwxyz"
+    whole = int(num)
+    frac = num - whole
+    if whole:
+        chars = []
+        left = whole
+        while left:
+            chars.append(digits[left % 36])
+            left //= 36
+        head = "".join(reversed(chars))
+    else:
+        head = "0"
+    tail = ""
+    for _ in range(14):
+        frac *= 36
+        step = int(frac)
+        step = min(max(step, 0), 35)
+        tail += digits[step]
+        frac -= step
+    return re.sub(r"0+|\.", "", head + "." + tail)
+
+
+def _x_original_url(url: str) -> str:
+    """pbs.twimg.com 사진 주소를 원본(?name=orig)으로 바꿉니다."""
+    url = (url or "").replace("\\/", "/")
+    if not url or "pbs.twimg.com" not in url:
+        return url
+    if re.search(r"[?&]name=", url):
+        return re.sub(r"([?&])name=[^&]*", r"\1name=orig", url, count=1)
+    return url + ("&name=orig" if "?" in url else "?name=orig")
+
+
+def _x_items(media) -> list:
+    """fxtwitter/vxtwitter 의 media → 사진 목록. 영상·GIF 는 빼고 썸네일도 섞지 않습니다."""
+    if not isinstance(media, dict):
+        return []
+    items = []
+    photos = media.get("photos")
+    if not isinstance(photos, list):
+        photos = []
+    for photo in photos:
+        if not isinstance(photo, dict):
+            continue
+        url = _x_original_url(photo.get("url") or "")
+        if not url:
+            continue
+        items.append({"url": url, "width": int(photo.get("width") or 0),
+                      "height": int(photo.get("height") or 0), "video": False})
+    return items
+
+
+def _x_items_from_embed(data: dict) -> list:
+    """X 임베드 JSON 의 mediaDetails → 사진 목록."""
+    items = []
+    for media in data.get("mediaDetails") or []:
+        if not isinstance(media, dict) or media.get("type") != "photo":
+            continue
+        url = _x_original_url(media.get("media_url_https") or "")
+        if not url:
+            continue
+        large = ((media.get("sizes") or {}).get("large") or {})
+        items.append({"url": url, "width": int(large.get("w") or 0),
+                      "height": int(large.get("h") or 0), "video": False})
+    return items
+
+
+def _x_lookup(code: str) -> tuple:
+    """X 게시물 번호 → (사진 목록, 안내문). 못 찾으면 빈 목록과 이유."""
+    saw_tweet = False
+    saw_video = False
+
+    data = _json_get(X_FX_API % code, X_API_TIMEOUT)
+    tweet = (data or {}).get("tweet") or {}
+    if tweet:
+        saw_tweet = True
+        media = tweet.get("media") or {}
+        items = _x_items(media)
+        if items:
+            return items, ""
+        if (media.get("videos") or media.get("gifs")):
+            saw_video = True
+        quoted = (tweet.get("quote") or {})
+        quoted_items = _x_items(quoted.get("media") or {})
+        if quoted_items:
+            return quoted_items, "이 게시물이 인용한 글의 사진이에요."
+
+    data = _json_get(X_VX_API % code, X_API_TIMEOUT)
+    if data:
+        saw_tweet = saw_tweet or bool(data.get("tweetID"))
+        items = []
+        for media in data.get("media_extended") or []:
+            if not isinstance(media, dict):
+                continue
+            if media.get("type") != "image":
+                saw_video = True
+                continue
+            size = media.get("size") or {}
+            url = _x_original_url(media.get("url") or "")
+            if url:
+                items.append({"url": url, "width": int(size.get("width") or 0),
+                              "height": int(size.get("height") or 0), "video": False})
+        if items:
+            return items, ""
+
+    data = _json_get(X_SYNDICATION % (code, "ko", _x_syndication_token(code)), X_API_TIMEOUT)
+    if data:
+        saw_tweet = saw_tweet or bool(data.get("id_str"))
+        items = _x_items_from_embed(data)
+        if items:
+            return items, ""
+
+    if saw_video:
+        return [], "이 게시물에는 사진이 없어요. (영상·GIF 만 있는 게시물)"
+    if saw_tweet:
+        return [], "이 게시물에는 사진이 없어요. (글만 있는 게시물)"
+    return [], ("이 게시물의 사진 주소를 X 에서 받아 오지 못했어요. "
+                "비공개·삭제된 게시물인지 확인하거나 잠시 뒤 다시 시도해 주세요.")
+
+
+def _resolve_x_share(url: str) -> str:
+    """t.co 같은 짧은 링크를 열어 게시물 번호를 찾습니다."""
+    final = url
+    try:
+        with _media_get(url, MEDIA_PAGE_TIMEOUT) as res:
+            final = res.geturl() or url
+    except Exception:  # noqa: BLE001
+        pass
+    found = re.search(r"/status(?:es)?/(\d{5,})", final or "")
+    return found.group(1) if found else ""
+
+
+def _extract_x_media(code: str, share: str = "") -> dict:
+    """X 게시물 링크 → 원본 사진 전체를 data URL 로. (허브 /api/extract-media)"""
+    if not code and share:
+        code = _resolve_x_share(share)
+    if not code:
+        return {"ok": False, "platform": "x", "error":
+                "X 게시물 번호를 찾지 못했어요. 주소창의 /status/ 뒤 숫자가 들어간 링크를 넣어 주세요.",
+                "images": []}
+
+    items, note = _x_lookup(code)
+    if not items:
+        return {"ok": False, "platform": "x", "code": code,
+                "error": note or "이 게시물에서 사진을 찾지 못했어요.", "images": []}
+
+    referer = "https://x.com/i/status/%s" % code
+    downloaded = _download_images(items, referer)
+    images = []
+    for index, data in downloaded:
+        item = items[index]
+        images.append({
+            "dataUrl": "data:%s;base64,%s" % (_sniff_mime(data), base64.b64encode(data).decode("ascii")),
+            "name": "X %d" % (index + 1),
+            "width": item.get("width") or 0,
+            "height": item.get("height") or 0,
+        })
+    if not images:
+        return {"ok": False, "platform": "x", "code": code,
+                "error": "사진 주소는 찾았지만 내려받지 못했어요. 잠시 뒤 다시 시도해 주세요.", "images": []}
+
+    result = {
+        "ok": True,
+        "platform": "x",
+        "code": code,
+        "count": len(images),
+        "images": images,
+    }
+    if note:
+        result["note"] = note
+    elif len(items) > len(images):
+        result["note"] = "사진 %d장 중 %d장만 옮겼어요." % (len(items), len(images))
+    log("링크 사진 불러오기: x %s → %d장" % (code, len(images)))
     return result
 
 
@@ -1091,6 +1322,7 @@ def tool_status(tool: dict) -> dict:
         "detail": detail,
         "pid": info.get("pid") if (running or info.get("owned")) else info.get("pid"),
         "managed": bool(running),
+        "restartable": bool(running) or bool(info.get("pid") and info.get("owned")) or not bool(data),
         "note": info.get("note", ""),
         "error": info.get("error", ""),
     }
@@ -1104,6 +1336,125 @@ def snapshot() -> dict:
         "hub": {"port": HUB_PORT, "pid": os.getpid(), "started_at": _STATE["started_at"]},
         "tools": [tool_status(t) for t in TOOLS],
     }
+
+
+# ────────────────── 서버 하나 다시 켜기 · 로그 보기 ──────────────────
+#
+#   POST /api/server/<도구>/restart   -> 그 서버만 꺼다 다시 켜기 (러처가 켜둔 것만)
+#   GET  /api/logs/<도구>?lines=150   -> logs/<도구>.log 마지막 줄 (launcher 는 launcher.log)
+
+RESTART_PORT_WAIT = 8.0          # 이전 서버가 포트를 놓을 때까지
+LOG_TAIL_DEFAULT = 150
+LOG_TAIL_MAX = 400
+LOG_READ_BYTES = 128 * 1024      # 파일 끝에서 이만큼만 읽습니다
+
+
+def _managed_pid(tid: str) -> tuple:
+    """이 러처가 켜둔 서버의 pid 와 그 출처. ('live' = 이번 실행, 'file' = 지난 실행 기록)"""
+    proc = _PROC.get(tid)
+    if proc is not None and proc.poll() is None:
+        return proc.pid, "live"
+    with _STATE_LOCK:
+        info = dict(_STATE["tools"].get(tid, {}))
+    if info.get("pid") and info.get("owned") and pid_alive(info["pid"]):
+        return info["pid"], "live"
+    saved = (read_pid_file().get("tools") or {}).get(tid) or {}
+    if saved.get("pid") and saved.get("owned") and pid_alive(saved["pid"]):
+        return saved["pid"], "file"
+    return None, ""
+
+
+def _start_and_wait(tool: dict) -> dict:
+    result = spawn_tool(tool)
+    if not result.get("ok"):
+        return {"ok": False, "started": False,
+                "error": result.get("error") or "서버를 켜지 못했어요."}
+    ready = wait_until_ready(tool)
+    if ready:
+        return {"ok": True, "started": True, "ready": True, "pid": result.get("pid")}
+    return {"ok": False, "started": True, "ready": False,
+            "error": "서버는 켰지만 응답하지 않아요. 로그를 열어 확인해 주세요."}
+
+
+def restart_tool(tool: dict) -> dict:
+    """서버 하나만 꺼다가 다시 켜기. 꺼져 있으면 켜기만 합니다."""
+    tid, port = tool["id"], tool["port"]
+    pid, source = _managed_pid(tid)
+
+    # 지난 실행에서 남은 기록은, 그 포트의 서버가 지금도 응답할 때만 믿고 건드립니다.
+    # (pid 가 다른 프로그램에 다시 쓰였을 수 있어서)
+    if pid and source == "file" and not health(port, 0.8):
+        pid = None
+
+    if not pid and health(port, 0.8):
+        return {"ok": False, "foreign": True,
+                "error": "이 서버는 러처가 켜지 않아 그대로는 다시 시작할 수 없어요. "
+                         "종료하기.bat 으로 한 번에 정리한 뒤 실행하기.bat 을 다시 켜 주세요."}
+
+    if pid:
+        log("%s 를 다시 시작합니다... (pid %s)" % (tool["name"], pid))
+        kill_pid(pid)
+        deadline = time.time() + RESTART_PORT_WAIT
+        while time.time() < deadline and port_busy(port):
+            time.sleep(0.2)
+        proc = _PROC.pop(tid, None)
+        if proc is not None:
+            try:
+                proc.wait(timeout=1.5)
+            except Exception:  # noqa: BLE001
+                pass
+        set_tool_state(tid, pid=None, owned=False, note="", error="")
+        if port_busy(port):
+            msg = "이전 서버가 아직 포트 %d 를 놓지 않았어요. 잠시 뒤 다시 시도해 주세요." % port
+            set_tool_state(tid, error=msg)
+            warn("%s — %s" % (tool["name"], msg))
+            return {"ok": False, "error": msg}
+
+    result = _start_and_wait(tool)
+    write_pid_file()
+    if result.get("ok"):
+        log("%s 다시 켰습니다 → http://127.0.0.1:%d/" % (tool["name"], port))
+    else:
+        warn("%s 를 다시 켜지 못했습니다 — %s" % (tool["name"], result.get("error", "")))
+    return result
+
+
+def log_tail(tool_id: str, lines=LOG_TAIL_DEFAULT) -> dict:
+    """logs/<도구>.log 마지막 줄들. 파일이 없으면 빈 로그로 알립니다."""
+    tid = str(tool_id or "").strip()
+    if tid not in TOOL_BY_ID and tid != "launcher":
+        return {"ok": False, "error": "알 수 없는 로그예요."}
+    try:
+        want = int(str(lines).strip() or LOG_TAIL_DEFAULT)
+    except Exception:  # noqa: BLE001
+        want = LOG_TAIL_DEFAULT
+    want = max(20, min(want, LOG_TAIL_MAX))
+
+    path = LAUNCHER_LOG if tid == "launcher" else LOG_DIR / (tid + ".log")
+    name = "러처" if tid == "launcher" else TOOL_BY_ID[tid]["name"]
+    try:
+        size = path.stat().st_size
+    except OSError:
+        return {"ok": True, "tool": tid, "name": name, "file": path.name,
+                "lines": [], "text": "", "size": 0, "missing": True}
+
+    try:
+        with path.open("rb") as fp:
+            fp.seek(max(0, size - LOG_READ_BYTES))
+            data = fp.read()
+        text = data.decode("utf-8", "replace")
+    except OSError as exc:
+        return {"ok": False, "error": "로그 파일을 읽지 못했어요. (%s)" % exc}
+
+    rows = [row.rstrip("\r") for row in text.split("\n")]
+    if size > LOG_READ_BYTES and rows:
+        rows.pop(0)                     # 파일 중간에서 잘린 첫 줄은 반쪽이라 버립니다
+    while rows and rows[-1] == "":
+        rows.pop()
+    tail = rows[-want:]
+    return {"ok": True, "tool": tid, "name": name, "file": path.name,
+            "lines": tail, "text": "\n".join(tail), "size": size,
+            "shown": len(tail), "truncated": len(rows) > len(tail)}
 
 
 # ───────────────────────────── 허브 서버 ─────────────────────────────
@@ -1152,6 +1503,12 @@ class HubHandler(SimpleHTTPRequestHandler):
             return self.json_out(snapshot())
         if path == "/api/version":
             return self.json_out(dict({"ok": True, "app": "studio-launcher"}, **update_status()))
+        m = re.match(r"^/api/logs/([A-Za-z0-9_.-]+)$", path)
+        if m:
+            query = urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query)
+            want = (query.get("lines") or [str(LOG_TAIL_DEFAULT)])[0]
+            result = log_tail(m.group(1), want)
+            return self.json_out(result, 200 if result.get("ok") else 404)
         return super().do_GET()
 
     def do_POST(self):  # noqa: N802
@@ -1187,11 +1544,21 @@ class HubHandler(SimpleHTTPRequestHandler):
             return
 
         if path == "/api/extract-media":
-            # 인스타그램·쓰레드 게시물 링크 → 원본 사진 전체(data URL). photo-editor 연동
+            # 인스타그램·쓰레드·X 게시물 링크 → 원본 사진 전체(data URL). photo-editor 연동
             result = extract_media(payload.get("url"))
             if result.get("invalid"):
                 return self.json_out(result, 400)
             return self.json_out(result)
+
+        m = re.match(r"^/api/server/([A-Za-z0-9_.-]+)/restart$", path)
+        if m:
+            tool = TOOL_BY_ID.get(m.group(1))
+            if not tool:
+                return self.json_out({"ok": False, "error": "알 수 없는 서버입니다."}, 404)
+            result = restart_tool(tool)
+            return self.json_out({"ok": bool(result.get("ok")), "result": result,
+                                  "status": tool_status(tool)},
+                                 200 if result.get("ok") else 409)
 
         if path == "/api/update/check":
             remote = fetch_remote_version()
